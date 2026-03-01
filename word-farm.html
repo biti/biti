@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>单词农场 🌾</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(160deg, #e8f5e9 0%, #f1f8e9 60%, #e8f5e9 100%);
+      min-height: 100vh;
+      color: #333;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #2E7D32 0%, #43A047 100%);
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-title { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+
+    .header-stats { display: flex; gap: 24px; }
+    .stat { text-align: center; }
+    .stat-num { font-size: 22px; font-weight: 700; line-height: 1; }
+    .stat-lbl { font-size: 10px; opacity: 0.75; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── Main ── */
+    main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .legend { display: flex; gap: 10px; flex-wrap: wrap; }
+    .legend-item {
+      font-size: 11px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: white;
+      padding: 4px 9px;
+      border-radius: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+
+    .actions { display: flex; gap: 10px; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+    .btn:active { transform: none !important; }
+
+    .btn-green  { background: #2E7D32; color: white; }
+    .btn-green:hover:not(:disabled)  { background: #1B5E20; }
+    .btn-blue   { background: #1565C0; color: white; }
+    .btn-blue:hover:not(:disabled)   { background: #0D47A1; }
+    .btn-blue:disabled { background: #90A4AE; cursor: not-allowed; }
+    .btn-gray   { background: #f0f0f0; color: #555; }
+    .btn-gray:hover:not(:disabled)   { background: #e4e4e4; }
+    .btn-red    { background: #FFEBEE; color: #C62828; }
+    .btn-red:hover:not(:disabled)    { background: #FFCDD2; }
+
+    /* ── Farm Grid ── */
+    .farm {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+      gap: 14px;
+    }
+
+    /* ── Plot ── */
+    .plot {
+      background: white;
+      border-radius: 16px;
+      padding: 14px 12px 12px;
+      min-height: 158px;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.2s;
+      border: 2.5px solid #e8f5e9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      user-select: none;
+    }
+    .plot:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+
+    .plot.empty {
+      border: 2.5px dashed #c8e6c9;
+      background: rgba(255,255,255,0.5);
+      color: #a5d6a7;
+    }
+    .plot.empty:hover { border-color: #66bb6a; background: white; color: #66bb6a; }
+
+    .plot.status-due     { border-color: #ffa726; }
+    .plot.status-wilted  { border-color: #ef5350; animation: pulse-red 2s infinite; }
+    .plot.status-mastered {
+      border-color: #fdd835;
+      background: linear-gradient(135deg, #fffde7 0%, white 100%);
+    }
+
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,83,80,0.3); }
+      50%       { box-shadow: 0 0 0 7px rgba(239,83,80,0); }
+    }
+
+    /* Badges */
+    .stage-tag {
+      position: absolute;
+      top: 8px; right: 8px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+    }
+    .status-tag {
+      position: absolute;
+      top: 8px; left: 8px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 20px;
+      color: white;
+    }
+    .status-tag.due    { background: #ffa726; }
+    .status-tag.wilted { background: #ef5350; }
+
+    .plant-icon {
+      font-size: 40px;
+      margin-bottom: 6px;
+      line-height: 1;
+      transition: transform 0.2s, filter 0.2s;
+    }
+    .plot.status-wilted .plant-icon {
+      filter: saturate(0.3) brightness(0.75);
+      transform: rotate(-14deg);
+    }
+
+    .word-en { font-size: 13px; font-weight: 700; color: #2E7D32; text-align: center; word-break: break-all; }
+    .word-zh { font-size: 11px; color: #999; margin-top: 2px; text-align: center; }
+
+    .word-prog { width: 78%; height: 3px; background: #e8f5e9; border-radius: 2px; margin-top: 10px; overflow: hidden; }
+    .word-prog-fill { height: 100%; border-radius: 2px; transition: width 0.4s; }
+
+    .empty-icon { font-size: 30px; }
+    .empty-text { font-size: 12px; margin-top: 5px; }
+
+    /* ── Empty State ── */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 56px 24px;
+      color: #bbb;
+    }
+    .empty-state-icon  { font-size: 60px; margin-bottom: 12px; }
+    .empty-state-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; color: #aaa; }
+    .empty-state-sub   { font-size: 14px; }
+
+    /* ── Modal Overlay ── */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 28px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.2);
+      animation: pop-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes pop-in {
+      from { transform: scale(0.85); opacity: 0; }
+      to   { transform: scale(1);    opacity: 1; }
+    }
+
+    .modal-title { font-size: 18px; font-weight: 700; color: #1B5E20; margin-bottom: 22px; }
+
+    /* ── Form ── */
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: #888;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .field input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 2px solid #e4e4e4;
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus { border-color: #66BB6A; }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end; }
+
+    /* ── Review Modal ── */
+    .review-header {
+      text-align: center;
+      padding-bottom: 20px;
+      border-bottom: 2px solid #f5f5f5;
+      margin-bottom: 20px;
+    }
+    .review-plant   { font-size: 54px; line-height: 1; margin-bottom: 8px; }
+    .review-word-en { font-size: 30px; font-weight: 800; color: #1B5E20; }
+    .review-phonetic{ font-size: 13px; color: #c0c0c0; margin-top: 4px; min-height: 18px; }
+    .review-hint    { font-size: 13px; color: #999; margin-bottom: 14px; text-align: center; }
+
+    .options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .opt-btn {
+      padding: 13px 10px;
+      border: 2px solid #eaeaea;
+      border-radius: 11px;
+      background: white;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: center;
+      transition: all 0.15s;
+      color: #333;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: #66BB6A; background: #f1f8e9; }
+    .opt-btn:disabled { cursor: not-allowed; }
+    .opt-btn.correct { border-color: #43A047; background: #E8F5E9; color: #2E7D32; font-weight: 700; }
+    .opt-btn.wrong   { border-color: #EF5350; background: #FFEBEE; color: #C62828; }
+
+    .review-feedback {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 11px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.5;
+    }
+    .review-feedback.ok   { background: #E8F5E9; color: #2E7D32; }
+    .review-feedback.nope { background: #FFEBEE; color: #C62828; }
+
+    .review-progress {
+      font-size: 11px;
+      color: #bbb;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    /* ── Detail Modal ── */
+    .detail-center { text-align: center; margin-bottom: 20px; }
+    .detail-plant   { font-size: 58px; line-height: 1; }
+    .detail-en      { font-size: 26px; font-weight: 800; color: #1B5E20; margin-top: 6px; }
+    .detail-phonetic{ font-size: 13px; color: #c0c0c0; min-height: 18px; }
+    .detail-zh      { font-size: 20px; margin-top: 8px; }
+
+    .detail-info {
+      background: #f9fafb;
+      border-radius: 11px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .detail-info-label {
+      font-size: 10px;
+      color: #bbb;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+    }
+    .detail-prog {
+      height: 7px;
+      background: #eeeeee;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .detail-prog-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+    .detail-stage-text { font-size: 12px; color: #999; }
+
+    .detail-next { font-size: 12px; color: #bbb; text-align: center; min-height: 16px; }
+
+    /* ── Toast ── */
+    #toast-container {
+      position: fixed;
+      top: 72px; right: 16px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .toast {
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+      animation: slide-in 0.25s ease;
+      transition: opacity 0.3s;
+    }
+    @keyframes slide-in {
+      from { transform: translateX(80px); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+    .toast.ok   { background: #43A047; color: white; }
+    .toast.err  { background: #EF5350; color: white; }
+    .toast.info { background: #1565C0; color: white; }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .options { grid-template-columns: 1fr; }
+      .header-stats { gap: 14px; }
+      .farm { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<!-- Header -->
+<header>
+  <div class="header-title">🌾 单词农场</div>
+  <div class="header-stats">
+    <div class="stat">
+      <div class="stat-num" id="stat-total">0</div>
+      <div class="stat-lbl">总单词</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="stat-due">0</div>
+      <div class="stat-lbl">待复习</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="stat-mastered">0</div>
+      <div class="stat-lbl">已精通</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="legend">
+      <span class="legend-item">🌰 种子</span>
+      <span class="legend-item">🌱 嫩芽</span>
+      <span class="legend-item">🌿 幼苗</span>
+      <span class="legend-item">🌳 茁壮</span>
+      <span class="legend-item">🌻 精通</span>
+      <span class="legend-item" style="color:#e65100">🟠 待复习</span>
+      <span class="legend-item" style="color:#c62828">🔴 急需浇水</span>
+    </div>
+    <div class="actions">
+      <button class="btn btn-blue" id="btn-review" onclick="startReview()" disabled>
+        💧 开始复习&nbsp;<span id="due-count">0</span>
+      </button>
+      <button class="btn btn-green" onclick="openAdd()">＋ 播种</button>
+    </div>
+  </div>
+
+  <!-- Farm -->
+  <div class="farm" id="farm"></div>
+</main>
+
+<!-- ── Add Modal ── -->
+<div class="overlay" id="add-overlay" style="display:none" onclick="if(event.target===this)closeAdd()">
+  <div class="modal">
+    <div class="modal-title">🌱 播种新单词</div>
+    <div class="field">
+      <label>英文单词 *</label>
+      <input id="in-en" type="text" placeholder="e.g. persevere" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label>中文释义 *</label>
+      <input id="in-zh" type="text" placeholder="e.g. 坚持不懈" />
+    </div>
+    <div class="field">
+      <label>音标（可选）</label>
+      <input id="in-ph" type="text" placeholder="e.g. /ˌpɜːrsɪˈvɪər/" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-gray" onclick="closeAdd()">取消</button>
+      <button class="btn btn-green" onclick="submitAdd()">🌱 种下</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Review Modal ── -->
+<div class="overlay" id="rev-overlay" style="display:none">
+  <div class="modal">
+    <div class="review-progress" id="rev-progress"></div>
+    <div class="review-header">
+      <div class="review-plant"   id="rev-icon">🌱</div>
+      <div class="review-word-en" id="rev-en">word</div>
+      <div class="review-phonetic" id="rev-ph"></div>
+    </div>
+    <div class="review-hint">选择正确的中文含义：</div>
+    <div class="options" id="rev-options"></div>
+    <div id="rev-feedback" style="display:none"></div>
+    <div class="modal-actions" id="rev-actions" style="display:none">
+      <button class="btn btn-gray" onclick="endReview()">结束复习</button>
+      <button class="btn btn-blue" id="btn-next" onclick="nextWord()">下一个</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Detail Modal ── -->
+<div class="overlay" id="det-overlay" style="display:none" onclick="if(event.target===this)closeDet()">
+  <div class="modal">
+    <div class="detail-center">
+      <div class="detail-plant"    id="det-icon">🌱</div>
+      <div class="detail-en"       id="det-en">word</div>
+      <div class="detail-phonetic" id="det-ph"></div>
+      <div class="detail-zh"       id="det-zh">含义</div>
+    </div>
+    <div class="detail-info">
+      <div class="detail-info-label">成长进度</div>
+      <div class="detail-prog">
+        <div class="detail-prog-fill" id="det-prog" style="width:0%"></div>
+      </div>
+      <div class="detail-stage-text" id="det-stage"></div>
+    </div>
+    <div class="detail-next" id="det-next"></div>
+    <div class="modal-actions" style="margin-top:16px">
+      <button class="btn btn-red"  onclick="deleteWord()">🗑 删除</button>
+      <button class="btn btn-gray" onclick="closeDet()">关闭</button>
+      <button class="btn btn-blue" onclick="reviewOne()">💧 立即复习</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ── Constants ── */
+  const STAGES = [
+    { name: '种子', emoji: '🌰', color: '#8B6914', bg: '#FFF8E1' },
+    { name: '嫩芽', emoji: '🌱', color: '#558B2F', bg: '#F1F8E9' },
+    { name: '幼苗', emoji: '🌿', color: '#2E7D32', bg: '#E8F5E9' },
+    { name: '茁壮', emoji: '🌳', color: '#1B5E20', bg: '#DCEDC8' },
+    { name: '精通', emoji: '🌻', color: '#E65100', bg: '#FFF3E0' },
+  ];
+
+  // Spaced-repetition intervals (ms)
+  const INTERVALS = [
+    1  * 60 * 60 * 1000,   // Stage 0→1 : 1 hour
+    24 * 60 * 60 * 1000,   // Stage 1→2 : 1 day
+    3  * 24 * 60 * 60 * 1000, // Stage 2→3 : 3 days
+    7  * 24 * 60 * 60 * 1000, // Stage 3→4 : 7 days
+    30 * 24 * 60 * 60 * 1000, // Stage 4   : 30 days
+  ];
+
+  const FALLBACK_ZH = [
+    '勤奋的','平静的','绚丽的','黑暗的','明亮的',
+    '奇妙的','沉默的','温柔的','坚定的','复杂的',
+    '古老的','崭新的','透明的','神秘的','活泼的',
+    '沉思','恐惧','骄傲','谦虚','怀疑',
+    '迷茫','宽容','朴素','从容','敏捷',
+  ];
+
+  const DEMO_WORDS = [
+    { english: 'abandon',   chinese: '放弃',    phonetic: '/əˈbændən/'   },
+    { english: 'achieve',   chinese: '实现',    phonetic: '/əˈtʃiːv/'    },
+    { english: 'brilliant', chinese: '聪明的',  phonetic: '/ˈbrɪliənt/'  },
+    { english: 'challenge', chinese: '挑战',    phonetic: '/ˈtʃælɪndʒ/'  },
+    { english: 'discover',  chinese: '发现',    phonetic: '/dɪˈskʌvər/'  },
+    { english: 'enormous',  chinese: '巨大的',  phonetic: '/ɪˈnɔːrməs/'  },
+    { english: 'flourish',  chinese: '繁荣',    phonetic: '/ˈflʌrɪʃ/'    },
+    { english: 'grateful',  chinese: '感激的',  phonetic: '/ˈɡreɪtfl/'   },
+    { english: 'harmony',   chinese: '和谐',    phonetic: '/ˈhɑːrməni/'  },
+    { english: 'inspire',   chinese: '激励',    phonetic: '/ɪnˈspaɪər/'  },
+    { english: 'journey',   chinese: '旅程',    phonetic: '/ˈdʒɜːrni/'   },
+    { english: 'knowledge', chinese: '知识',    phonetic: '/ˈnɒlɪdʒ/'    },
+  ];
+
+  /* ── State ── */
+  let words = [];
+  let queue = [];
+  let curWord = null;
+  let detWord = null;
+  let curOptions = [];
+  let sessionTotal = 0;
+  let sessionCorrect = 0;
+
+  /* ── Persistence ── */
+  function load() {
+    const raw = localStorage.getItem('wf_v2');
+    if (raw) {
+      words = JSON.parse(raw);
+    } else {
+      const now = Date.now();
+      words = DEMO_WORDS.map((w, i) => {
+        const stage = i % 5;
+        // Spread demo words across stages; first 4 are immediately due
+        const isDue = i < 4;
+        return {
+          id: now + i,
+          english: w.english,
+          chinese: w.chinese,
+          phonetic: w.phonetic,
+          stage,
+          lastReview: now - INTERVALS[stage] * 0.7,
+          nextReview: isDue
+            ? now - INTERVALS[0] * 0.5          // overdue → show as due
+            : now + INTERVALS[stage] * 0.4,     // future → growing
+          correct: stage,
+          wrong: 0,
+        };
+      });
+      save();
+    }
+  }
+
+  function save() {
+    localStorage.setItem('wf_v2', JSON.stringify(words));
+  }
+
+  /* ── Status ── */
+  function getStatus(w) {
+    const now = Date.now();
+    if (now > w.nextReview + INTERVALS[w.stage]) return 'wilted'; // very overdue
+    if (now > w.nextReview)                                        return 'due';
+    if (w.stage === 4)                                             return 'mastered';
+    return 'growing';
+  }
+
+  function getDueWords() {
+    return words.filter(w => { const s = getStatus(w); return s === 'due' || s === 'wilted'; });
+  }
+
+  /* ── Render ── */
+  const STATUS_ORDER = { wilted: 0, due: 1, growing: 2, mastered: 3 };
+
+  function render() {
+    const due      = getDueWords();
+    const mastered = words.filter(w => w.stage === 4);
+
+    document.getElementById('stat-total').textContent    = words.length;
+    document.getElementById('stat-due').textContent      = due.length;
+    document.getElementById('stat-mastered').textContent = mastered.length;
+    document.getElementById('due-count').textContent     = due.length;
+    document.getElementById('btn-review').disabled       = due.length === 0;
+
+    const sorted = [...words].sort((a, b) =>
+      STATUS_ORDER[getStatus(a)] - STATUS_ORDER[getStatus(b)]
+    );
+
+    let html = '';
+    if (words.length === 0) {
+      html = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🌱</div>
+          <div class="empty-state-title">农场还是空的</div>
+          <div class="empty-state-sub">点击「播种」添加你的第一个单词吧！</div>
+        </div>`;
+    } else {
+      html = sorted.map(w => {
+        const s     = getStatus(w);
+        const stage = STAGES[w.stage];
+        const prog  = (w.stage / 4) * 100;
+
+        let statusBadge = '';
+        if (s === 'due')    statusBadge = '<span class="status-tag due">待复习</span>';
+        if (s === 'wilted') statusBadge = '<span class="status-tag wilted">急需浇水</span>';
+
+        return `
+          <div class="plot status-${s}" onclick="openDet(${w.id})">
+            ${statusBadge}
+            <span class="stage-tag" style="background:${stage.bg};color:${stage.color}">${stage.name}</span>
+            <div class="plant-icon">${stage.emoji}</div>
+            <div class="word-en">${escHtml(w.english)}</div>
+            <div class="word-zh">${escHtml(w.chinese)}</div>
+            <div class="word-prog">
+              <div class="word-prog-fill" style="width:${prog}%;background:${stage.color}"></div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Always show "add" plot at the end
+    html += `
+      <div class="plot empty" onclick="openAdd()">
+        <div class="empty-icon">＋</div>
+        <div class="empty-text">播种新单词</div>
+      </div>`;
+
+    document.getElementById('farm').innerHTML = html;
+  }
+
+  /* ── Add Modal ── */
+  function openAdd() {
+    document.getElementById('add-overlay').style.display = 'flex';
+    setTimeout(() => document.getElementById('in-en').focus(), 50);
+  }
+
+  function closeAdd() {
+    document.getElementById('add-overlay').style.display = 'none';
+    ['in-en','in-zh','in-ph'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  function submitAdd() {
+    const en = document.getElementById('in-en').value.trim().toLowerCase();
+    const zh = document.getElementById('in-zh').value.trim();
+    const ph = document.getElementById('in-ph').value.trim();
+
+    if (!en || !zh) { toast('请填写英文单词和中文释义', 'err'); return; }
+    if (words.find(w => w.english === en)) { toast('这个单词已经在农场里啦！', 'err'); return; }
+
+    words.push({
+      id: Date.now(),
+      english: en,
+      chinese: zh,
+      phonetic: ph,
+      stage: 0,
+      lastReview: null,
+      nextReview: Date.now() + INTERVALS[0],
+      correct: 0,
+      wrong: 0,
+    });
+    save();
+    closeAdd();
+    render();
+    toast(`"${en}" 已种下 🌰`, 'ok');
+  }
+
+  /* ── Review Session ── */
+  function startReview() {
+    queue = [...getDueWords()].sort(() => Math.random() - 0.5);
+    sessionTotal   = queue.length;
+    sessionCorrect = 0;
+    if (!queue.length) return;
+    showReview(queue.shift());
+  }
+
+  function showReview(w) {
+    curWord = w;
+    const stage = STAGES[w.stage];
+
+    document.getElementById('rev-icon').textContent = stage.emoji;
+    document.getElementById('rev-en').textContent   = w.english;
+    document.getElementById('rev-ph').textContent   = w.phonetic || '';
+    document.getElementById('rev-feedback').style.display = 'none';
+    document.getElementById('rev-actions').style.display  = 'none';
+
+    const done    = sessionTotal - queue.length - 1;
+    const total   = sessionTotal;
+    document.getElementById('rev-progress').textContent =
+      `第 ${done + 1} / ${total} 个`;
+
+    // Build 4 options: 1 correct + 3 distractors
+    const correct     = w.chinese;
+    const otherWords  = words.filter(x => x.id !== w.id).sort(() => Math.random() - 0.5);
+    const distractors = [];
+
+    for (const ow of otherWords) {
+      if (distractors.length >= 3) break;
+      if (!distractors.includes(ow.chinese)) distractors.push(ow.chinese);
+    }
+    // Fill from fallback list if needed
+    for (const fb of [...FALLBACK_ZH].sort(() => Math.random() - 0.5)) {
+      if (distractors.length >= 3) break;
+      if (fb !== correct && !distractors.includes(fb)) distractors.push(fb);
+    }
+
+    curOptions = [correct, ...distractors].sort(() => Math.random() - 0.5);
+
+    document.getElementById('rev-options').innerHTML = curOptions
+      .map((opt, i) =>
+        `<button class="opt-btn" onclick="pick(${i},this)">${escHtml(opt)}</button>`)
+      .join('');
+
+    document.getElementById('rev-overlay').style.display = 'flex';
+  }
+
+  function pick(optionIdx, btn) {
+    const chosen  = curOptions[optionIdx];
+    const correct = curWord.chinese;
+    const isRight = chosen === correct;
+
+    // Lock all buttons
+    document.querySelectorAll('.opt-btn').forEach((b, i) => {
+      b.disabled = true;
+      if (curOptions[i] === correct) b.classList.add('correct');
+    });
+    if (!isRight) btn.classList.add('wrong');
+
+    // Update word data
+    if (isRight) {
+      curWord.stage = Math.min(curWord.stage + 1, 4);
+      curWord.correct++;
+      sessionCorrect++;
+    } else {
+      curWord.stage = Math.max(curWord.stage - 1, 0);
+      curWord.wrong++;
+    }
+    curWord.lastReview = Date.now();
+    curWord.nextReview = Date.now() + INTERVALS[curWord.stage];
+
+    const wIdx = words.findIndex(w => w.id === curWord.id);
+    if (wIdx !== -1) words[wIdx] = curWord;
+    save();
+
+    // Feedback
+    const stage = STAGES[curWord.stage];
+    const fb = document.getElementById('rev-feedback');
+    fb.className = `review-feedback ${isRight ? 'ok' : 'nope'}`;
+    fb.innerHTML = isRight
+      ? `✅ 正确！成长为 ${stage.emoji}「${stage.name}」`
+      : `❌ 正确答案是「${escHtml(correct)}」，下次加油 ${stage.emoji}`;
+    fb.style.display = 'block';
+
+    const btnNext = document.getElementById('btn-next');
+    btnNext.textContent = queue.length > 0
+      ? `下一个（还剩 ${queue.length}）`
+      : '完成复习 🎉';
+
+    document.getElementById('rev-actions').style.display = 'flex';
+  }
+
+  function nextWord() {
+    if (queue.length > 0) showReview(queue.shift());
+    else endReview();
+  }
+
+  function endReview() {
+    document.getElementById('rev-overlay').style.display = 'none';
+    curWord = null;
+    render();
+    if (sessionTotal > 0) {
+      const pct = Math.round(sessionCorrect / sessionTotal * 100);
+      toast(`复习完成！正确率 ${pct}%（${sessionCorrect}/${sessionTotal}）`, 'info');
+    }
+    sessionTotal = sessionCorrect = 0;
+  }
+
+  /* ── Detail Modal ── */
+  function openDet(id) {
+    const w = words.find(x => x.id === id);
+    if (!w) return;
+    detWord = w;
+
+    const stage = STAGES[w.stage];
+    const s     = getStatus(w);
+    const prog  = (w.stage / 4) * 100;
+    const diff  = w.nextReview - Date.now();
+
+    document.getElementById('det-icon').textContent = stage.emoji;
+    document.getElementById('det-en').textContent   = w.english;
+    document.getElementById('det-ph').textContent   = w.phonetic || '';
+    document.getElementById('det-zh').textContent   = w.chinese;
+    document.getElementById('det-prog').style.cssText =
+      `width:${prog}%;background:${stage.color}`;
+    document.getElementById('det-stage').textContent =
+      `${stage.name} · 第 ${w.stage + 1}/5 阶段 · 答对 ${w.correct} 次 · 答错 ${w.wrong} 次`;
+
+    let nextText = '';
+    if (s === 'due' || s === 'wilted') {
+      nextText = '📣 现在可以复习了！';
+    } else if (diff > 0) {
+      if      (diff < 3_600_000)  nextText = `下次复习：${Math.ceil(diff/60000)} 分钟后`;
+      else if (diff < 86_400_000) nextText = `下次复习：${Math.ceil(diff/3600000)} 小时后`;
+      else                         nextText = `下次复习：${Math.ceil(diff/86400000)} 天后`;
+    }
+    document.getElementById('det-next').textContent = nextText;
+
+    document.getElementById('det-overlay').style.display = 'flex';
+  }
+
+  function closeDet() {
+    document.getElementById('det-overlay').style.display = 'none';
+    detWord = null;
+  }
+
+  function reviewOne() {
+    const w = detWord;
+    closeDet();
+    queue          = [];
+    sessionTotal   = 1;
+    sessionCorrect = 0;
+    showReview(w);
+  }
+
+  function deleteWord() {
+    if (!detWord || !confirm(`确定删除「${detWord.english}」吗？`)) return;
+    words = words.filter(w => w.id !== detWord.id);
+    save();
+    closeDet();
+    render();
+    toast('已删除', 'ok');
+  }
+
+  /* ── Toast ── */
+  function toast(msg, type = 'ok') {
+    const el = document.createElement('div');
+    el.className   = `toast ${type}`;
+    el.textContent = msg;
+    document.getElementById('toast-container').appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 300);
+    }, 2800);
+  }
+
+  /* ── Utils ── */
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Keyboard Shortcuts ── */
+  document.addEventListener('keydown', e => {
+    const addOpen = document.getElementById('add-overlay').style.display === 'flex';
+    const revOpen = document.getElementById('rev-overlay').style.display === 'flex';
+    const detOpen = document.getElementById('det-overlay').style.display === 'flex';
+
+    if (e.key === 'Escape') { closeAdd(); closeDet(); }
+
+    if (e.key === 'Enter' && addOpen) submitAdd();
+
+    if (revOpen) {
+      // 1–4 to pick option
+      const n = parseInt(e.key);
+      if (n >= 1 && n <= 4) {
+        const btn = document.querySelectorAll('.opt-btn')[n - 1];
+        if (btn && !btn.disabled) pick(n - 1, btn);
+      }
+      // Space / Enter to advance
+      if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'INPUT') {
+        e.preventDefault();
+        const actions = document.getElementById('rev-actions');
+        if (actions.style.display !== 'none') document.getElementById('btn-next').click();
+      }
+    }
+  });
+
+  /* ── Boot ── */
+  load();
+  render();
+  setInterval(render, 60_000); // refresh every minute for due-time changes
+</script>
+</body>
+</html>
